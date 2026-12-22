@@ -17,6 +17,7 @@ jobs:
       - name: Configure Android SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Install Android SDK
         run: |
@@ -53,6 +54,8 @@ jobs:
           ls -la "$ANDROID_SDK_ROOT/build-tools" "$ANDROID_SDK_ROOT/platforms"
           ls -la "$HOME/.local/share/godot/export_templates/4.4.1.stable" | head -25
           cat "$HOME/.config/godot/editor_settings-4.4.tres"
+          "$ANDROID_SDK_ROOT/platform-tools/adb" start-server
+          "$ANDROID_SDK_ROOT/platform-tools/adb" devices
       - name: Export APK
         run: |
           mkdir -p build
