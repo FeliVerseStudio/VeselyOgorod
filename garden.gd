@@ -26,6 +26,11 @@ var stats: Label
 var message: Label
 var tick := 0.0
 var route_label: Label
+var soil_button: Button
+var rain_button: Button
+var soil_level := 0
+var rain_until := 0
+var rain_cooldown_until := 0
 
 func _ready() -> void:
     _load_game()
@@ -119,6 +124,18 @@ func _ready() -> void:
     _style_button(planter_button, Color("#8d75ce"), Color("#594194"))
     planter_button.pressed.connect(_upgrade_planter)
     ui.add_child(planter_button)
+    soil_button = Button.new()
+    soil_button.custom_minimum_size.y = 64
+    soil_button.add_theme_font_size_override("font_size", 20)
+    _style_button(soil_button, Color("#8eaf51"), Color("#557329"))
+    soil_button.pressed.connect(_upgrade_soil)
+    ui.add_child(soil_button)
+    rain_button = Button.new()
+    rain_button.custom_minimum_size.y = 64
+    rain_button.add_theme_font_size_override("font_size", 20)
+    _style_button(rain_button, Color("#558fc5"), Color("#28578a"))
+    rain_button.pressed.connect(_activate_rain)
+    ui.add_child(rain_button)
     _refresh()
 
 func _style_button(button: Button, fill: Color, edge: Color) -> void:
@@ -147,6 +164,11 @@ func _process(delta: float) -> void:
     water_elapsed += delta
     tractor_elapsed += delta
     planter_elapsed += delta
+    if rain_until > int(Time.get_unix_time_from_system()) and water_elapsed >= 1.0:
+        for i in range(plots.size()):
+            if plots[i] == 1:
+                grown_at[i] = maxi(int(Time.get_unix_time_from_system()), int(grown_at[i]) - 1)
+        _save_game()
     if sprinkler_level > 0 and water_elapsed >= maxf(0.7, 6.0 / float(sprinkler_level)):
         water_elapsed = 0.0
         _water_next_plot()
@@ -195,14 +217,14 @@ func _upgrade_profit() -> void:
         return
     coins -= cost
     profit_level += 1
-    message.text = "Улучшено! Урожай теперь приносит %d монет." % ((3 + profit_level) * (1 + sprinkler_level))
+    message.text = "Улучшено! Урожай теперь приносит %d монет." % ((3 + profit_level + soil_level) * (1 + sprinkler_level))
     _save_game()
     _refresh()
 
 func _collect_plot(i: int) -> void:
     plots[i] = 0
     grown_at[i] = 0
-    var reward := (3 + profit_level) * (1 + sprinkler_level)
+    var reward := (3 + profit_level + soil_level) * (1 + sprinkler_level)
     coins += reward
     harvest_count += 1
     message.text = "Урожай собран! +%d монет" % reward
@@ -272,6 +294,28 @@ func _plant_next_plot() -> void:
 func _current_day() -> int:
     return int(Time.get_unix_time_from_system() / 86400.0)
 
+func _upgrade_soil() -> void:
+    var cost := 35 * (soil_level + 1)
+    if coins < cost:
+        message.text = "Для улучшения почвы нужно %d монет." % cost
+        return
+    coins -= cost
+    soil_level += 1
+    message.text = "Почва улучшена! Урожай дороже."
+    _save_game()
+    _refresh()
+
+func _activate_rain() -> void:
+    var now := int(Time.get_unix_time_from_system())
+    if now < rain_cooldown_until:
+        message.text = "Дождь снова доступен через %d сек." % (rain_cooldown_until - now)
+        return
+    rain_until = now + 30
+    rain_cooldown_until = now + 180
+    message.text = "Дождь включён на 30 секунд!"
+    _save_game()
+    _refresh()
+
 func _gift() -> void:
     var day := _current_day()
     if last_gift_day == day:
@@ -289,6 +333,14 @@ func _refresh() -> void:
     sprinkler_button.text = "Поливалка ур.%d — улучшить за %d" % [sprinkler_level, 20 * (sprinkler_level + 1)]
     tractor_button.text = "Трактор ур.%d — улучшить за %d" % [tractor_level, 30 * (tractor_level + 1)]
     planter_button.text = "Автопосадка ур.%d — улучшить за %d" % [planter_level, 40 * (planter_level + 1)]
+    soil_button.text = "Почва ур.%d — улучшить за %d" % [soil_level, 35 * (soil_level + 1)]
+    var rain_now := int(Time.get_unix_time_from_system())
+    if rain_now < rain_until:
+        rain_button.text = "Дождь идёт: %d сек." % (rain_until - rain_now)
+    elif rain_now < rain_cooldown_until:
+        rain_button.text = "Дождь: ожидание %d сек." % (rain_cooldown_until - rain_now)
+    else:
+        rain_button.text = "Включить дождь на 30 секунд"
     var now := int(Time.get_unix_time_from_system())
     var water_target := water_index % plots.size()
     var tractor_target := harvest_index % plots.size()
@@ -320,7 +372,7 @@ func _refresh() -> void:
 func _save_game() -> void:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file:
-        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level, "sprinkler_level": sprinkler_level, "tractor_level": tractor_level, "planter_level": planter_level})
+        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level, "sprinkler_level": sprinkler_level, "tractor_level": tractor_level, "planter_level": planter_level, "soil_level": soil_level, "rain_until": rain_until, "rain_cooldown_until": rain_cooldown_until})
 
 func _load_game() -> void:
     if not FileAccess.file_exists(SAVE_PATH):
@@ -340,3 +392,6 @@ func _load_game() -> void:
         sprinkler_level = maxi(0, int(data.get("sprinkler_level", 0)))
         tractor_level = maxi(0, int(data.get("tractor_level", 0)))
         planter_level = maxi(0, int(data.get("planter_level", 0)))
+        soil_level = maxi(0, int(data.get("soil_level", 0)))
+        rain_until = int(data.get("rain_until", 0))
+        rain_cooldown_until = int(data.get("rain_cooldown_until", 0))
