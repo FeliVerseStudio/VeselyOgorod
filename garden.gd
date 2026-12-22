@@ -6,6 +6,9 @@ var seeds := 5
 var plots := [0, 0, 0, 0, 0, 0]
 var grown_at := [0, 0, 0, 0, 0, 0]
 var last_gift_day := -1
+var harvest_count := 0
+var profit_level := 1
+var upgrade_button: Button
 var plot_buttons: Array[Button] = []
 var stats: Label
 var message: Label
@@ -74,6 +77,12 @@ func _ready() -> void:
     _style_button(gift, Color("#56b85a"), Color("#287c37"))
     gift.pressed.connect(_gift)
     ui.add_child(gift)
+    upgrade_button = Button.new()
+    upgrade_button.custom_minimum_size.y = 76
+    upgrade_button.add_theme_font_size_override("font_size", 22)
+    _style_button(upgrade_button, Color("#5489d4"), Color("#28528c"))
+    upgrade_button.pressed.connect(_upgrade_profit)
+    ui.add_child(upgrade_button)
     _refresh()
 
 func _style_button(button: Button, fill: Color, edge: Color) -> void:
@@ -117,8 +126,10 @@ func _on_plot(i: int) -> void:
     elif now >= grown_at[i]:
         plots[i] = 0
         grown_at[i] = 0
-        coins += 4
-        message.text = "Урожай собран! +4 монеты"
+        var reward := 3 + profit_level
+        coins += reward
+        harvest_count += 1
+        message.text = "Урожай собран! +%d монет" % reward
     else:
         message.text = "Растение ещё растёт."
     _save_game()
@@ -134,6 +145,17 @@ func _buy_seeds() -> void:
         message.text = "Не хватает монет."
     _refresh()
 
+func _upgrade_profit() -> void:
+    var cost := profit_level * 25
+    if coins < cost:
+        message.text = "Для улучшения нужно %d монет." % cost
+        return
+    coins -= cost
+    profit_level += 1
+    message.text = "Улучшено! Урожай теперь приносит %d монет." % (3 + profit_level)
+    _save_game()
+    _refresh()
+
 func _gift() -> void:
     var day := int(Time.get_unix_time_from_system() / 86400.0)
     if last_gift_day == day:
@@ -146,7 +168,8 @@ func _gift() -> void:
     _refresh()
 
 func _refresh() -> void:
-    stats.text = "%d монет     %d семян" % [coins, seeds]
+    stats.text = "%d монет  |  %d семян  |  Урожай: %d" % [coins, seeds, harvest_count]
+    upgrade_button.text = "Улучшить урожай: %d монет (до +%d)" % [profit_level * 25, 4 + profit_level]
     var now := int(Time.get_unix_time_from_system())
     for i in range(6):
         var plot_button := plot_buttons[i]
@@ -155,7 +178,7 @@ func _refresh() -> void:
             plot_buttons[i].text = "🌱 Грядка %d\nПосадить" % (i + 1)
         elif now >= grown_at[i]:
             _style_button(plot_button, Color("#e9ad36"), Color("#ad6a1f"))
-            plot_buttons[i].text = "🥕 ГОТОВО!\nСобрать +4 монеты"
+            plot_buttons[i].text = "🥕 ГОТОВО!\nСобрать +%d монет" % (3 + profit_level)
         else:
             _style_button(plot_button, Color("#4f9a55"), Color("#2c6835"))
             plot_buttons[i].text = "🌿 Растёт...\n%d сек." % maxi(0, grown_at[i] - now)
@@ -163,7 +186,7 @@ func _refresh() -> void:
 func _save_game() -> void:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file:
-        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day})
+        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level})
 
 func _load_game() -> void:
     if not FileAccess.file_exists(SAVE_PATH):
@@ -178,3 +201,5 @@ func _load_game() -> void:
         plots = data.get("plots", plots)
         grown_at = data.get("grown_at", grown_at)
         last_gift_day = int(data.get("last_gift_day", -1))
+        harvest_count = maxi(0, int(data.get("harvest_count", 0)))
+        profit_level = maxi(1, int(data.get("profit_level", 1)))
