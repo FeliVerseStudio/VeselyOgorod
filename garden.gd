@@ -26,7 +26,7 @@ func _ready() -> void:
     ui.offset_bottom = -40
     add_child(ui)
     var title := Label.new()
-    title.text = "ВЕСЁЛЫЙ ОГОРОД"
+    title.text = "🌻 ВЕСЁЛЫЙ ОГОРОД 🌻"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 38)
     title.add_theme_color_override("font_color", Color("#fff9d8"))
@@ -149,11 +149,15 @@ func _refresh() -> void:
     stats.text = "%d монет     %d семян" % [coins, seeds]
     var now := int(Time.get_unix_time_from_system())
     for i in range(6):
+        var plot_button := plot_buttons[i]
         if plots[i] == 0:
+            _style_button(plot_button, Color("#a46b3e"), Color("#754522"))
             plot_buttons[i].text = "🌱 Грядка %d\nПосадить" % (i + 1)
         elif now >= grown_at[i]:
+            _style_button(plot_button, Color("#e9ad36"), Color("#ad6a1f"))
             plot_buttons[i].text = "🥕 ГОТОВО!\nСобрать +4 монеты"
         else:
+            _style_button(plot_button, Color("#4f9a55"), Color("#2c6835"))
             plot_buttons[i].text = "🌿 Растёт...\n%d сек." % maxi(0, grown_at[i] - now)
 
 func _save_game() -> void:
