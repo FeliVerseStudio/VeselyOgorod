@@ -9,11 +9,14 @@ var last_gift_day := -1
 var harvest_count := 0
 var profit_level := 1
 var upgrade_button: Button
-var quest_button: Button
-var quest_claim_day := -1
-var quest_progress := 0
-const QUEST_TARGET := 5
-const QUEST_REWARD := 12
+var sprinkler_button: Button
+var tractor_button: Button
+var sprinkler_level := 0
+var tractor_level := 0
+var water_index := 0
+var harvest_index := 0
+var water_elapsed := 0.0
+var tractor_elapsed := 0.0
 var plot_buttons: Array[Button] = []
 var stats: Label
 var message: Label
@@ -88,12 +91,18 @@ func _ready() -> void:
     _style_button(upgrade_button, Color("#5489d4"), Color("#28528c"))
     upgrade_button.pressed.connect(_upgrade_profit)
     ui.add_child(upgrade_button)
-    quest_button = Button.new()
-    quest_button.custom_minimum_size.y = 76
-    quest_button.add_theme_font_size_override("font_size", 20)
-    _style_button(quest_button, Color("#b978c9"), Color("#78408b"))
-    quest_button.pressed.connect(_claim_quest)
-    ui.add_child(quest_button)
+    sprinkler_button = Button.new()
+    sprinkler_button.custom_minimum_size.y = 76
+    sprinkler_button.add_theme_font_size_override("font_size", 20)
+    _style_button(sprinkler_button, Color("#4daecf"), Color("#27738b"))
+    sprinkler_button.pressed.connect(_upgrade_sprinkler)
+    ui.add_child(sprinkler_button)
+    tractor_button = Button.new()
+    tractor_button.custom_minimum_size.y = 76
+    tractor_button.add_theme_font_size_override("font_size", 20)
+    _style_button(tractor_button, Color("#df9144"), Color("#95531c"))
+    tractor_button.pressed.connect(_upgrade_tractor)
+    ui.add_child(tractor_button)
     _refresh()
 
 func _style_button(button: Button, fill: Color, edge: Color) -> void:
@@ -119,6 +128,14 @@ func _style_button(button: Button, fill: Color, edge: Color) -> void:
     button.add_theme_color_override("font_pressed_color", Color.WHITE)
 
 func _process(delta: float) -> void:
+    water_elapsed += delta
+    tractor_elapsed += delta
+    if sprinkler_level > 0 and water_elapsed >= maxf(0.7, 6.0 / float(sprinkler_level)):
+        water_elapsed = 0.0
+        _water_next_plot()
+    if tractor_level > 0 and tractor_elapsed >= maxf(0.7, 6.0 / float(tractor_level)):
+        tractor_elapsed = 0.0
+        _harvest_next_plot()
     tick += delta
     if tick >= 0.5:
         tick = 0.0
@@ -135,14 +152,7 @@ func _on_plot(i: int) -> void:
         grown_at[i] = now + 15
         message.text = "Посадили! Урожай через 15 секунд."
     elif now >= grown_at[i]:
-        plots[i] = 0
-        grown_at[i] = 0
-        var reward := 3 + profit_level
-        coins += reward
-        harvest_count += 1
-        if quest_claim_day != _current_day():
-            quest_progress = mini(QUEST_TARGET, quest_progress + 1)
-        message.text = "Урожай собран! +%d монет" % reward
+        _collect_plot(i)
     else:
         message.text = "Растение ещё растёт."
     _save_game()
@@ -165,24 +175,52 @@ func _upgrade_profit() -> void:
         return
     coins -= cost
     profit_level += 1
-    message.text = "Улучшено! Урожай теперь приносит %d монет." % (3 + profit_level)
+    message.text = "Улучшено! Урожай теперь приносит %d монет." % ((3 + profit_level) * (1 + sprinkler_level))
     _save_game()
     _refresh()
 
-func _current_day() -> int:
-    return int(Time.get_unix_time_from_system() / 86400.0)
+func _collect_plot(i: int) -> void:
+    plots[i] = 0
+    grown_at[i] = 0
+    var reward := (3 + profit_level) * (1 + sprinkler_level)
+    coins += reward
+    harvest_count += 1
+    message.text = "Урожай собран! +%d монет" % reward
+    _save_game()
 
-func _claim_quest() -> void:
-    if quest_claim_day == _current_day():
-        message.text = "Задание на сегодня уже выполнено."
-    elif quest_progress < QUEST_TARGET:
-        message.text = "Собери ещё %d урожаев." % (QUEST_TARGET - quest_progress)
-    else:
-        quest_claim_day = _current_day()
-        quest_progress = 0
-        coins += QUEST_REWARD
-        message.text = "Задание выполнено! +%d монет." % QUEST_REWARD
+func _water_next_plot() -> void:
+    var i := water_index % plots.size()
+    water_index += 1
+    if plots[i] == 1:
+        grown_at[i] = maxi(int(Time.get_unix_time_from_system()), int(grown_at[i]) - 2)
         _save_game()
+
+func _harvest_next_plot() -> void:
+    var i := harvest_index % plots.size()
+    harvest_index += 1
+    if plots[i] == 1 and int(Time.get_unix_time_from_system()) >= int(grown_at[i]):
+        _collect_plot(i)
+
+func _upgrade_sprinkler() -> void:
+    var cost := 20 * (sprinkler_level + 1)
+    if coins < cost:
+        message.text = "Для поливалки нужно %d монет." % cost
+        return
+    coins -= cost
+    sprinkler_level += 1
+    message.text = "Поливалка улучшена! Уровень %d." % sprinkler_level
+    _save_game()
+    _refresh()
+
+func _upgrade_tractor() -> void:
+    var cost := 30 * (tractor_level + 1)
+    if coins < cost:
+        message.text = "Для трактора нужно %d монет." % cost
+        return
+    coins -= cost
+    tractor_level += 1
+    message.text = "Трактор улучшен! Уровень %d." % tractor_level
+    _save_game()
     _refresh()
 
 func _gift() -> void:
@@ -199,12 +237,8 @@ func _gift() -> void:
 func _refresh() -> void:
     stats.text = "%d монет  |  %d семян  |  Урожай: %d" % [coins, seeds, harvest_count]
     upgrade_button.text = "Улучшить урожай: %d монет (до +%d)" % [profit_level * 25, 4 + profit_level]
-    if quest_claim_day == _current_day():
-        quest_button.text = "Задание дня выполнено!"
-    elif quest_progress >= QUEST_TARGET:
-        quest_button.text = "Получить награду: +%d монет" % QUEST_REWARD
-    else:
-        quest_button.text = "Задание: собери урожай %d/%d" % [quest_progress, QUEST_TARGET]
+    sprinkler_button.text = "Поливалка ур.%d — улучшить за %d" % [sprinkler_level, 20 * (sprinkler_level + 1)]
+    tractor_button.text = "Трактор ур.%d — улучшить за %d" % [tractor_level, 30 * (tractor_level + 1)]
     var now := int(Time.get_unix_time_from_system())
     for i in range(6):
         var plot_button := plot_buttons[i]
@@ -221,7 +255,7 @@ func _refresh() -> void:
 func _save_game() -> void:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file:
-        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level, "quest_claim_day": quest_claim_day, "quest_progress": quest_progress})
+        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level, "sprinkler_level": sprinkler_level, "tractor_level": tractor_level})
 
 func _load_game() -> void:
     if not FileAccess.file_exists(SAVE_PATH):
@@ -238,5 +272,5 @@ func _load_game() -> void:
         last_gift_day = int(data.get("last_gift_day", -1))
         harvest_count = maxi(0, int(data.get("harvest_count", 0)))
         profit_level = maxi(1, int(data.get("profit_level", 1)))
-        quest_claim_day = int(data.get("quest_claim_day", -1))
-        quest_progress = clampi(int(data.get("quest_progress", 0)), 0, QUEST_TARGET)
+        sprinkler_level = maxi(0, int(data.get("sprinkler_level", 0)))
+        tractor_level = maxi(0, int(data.get("tractor_level", 0)))
