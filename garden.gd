@@ -25,6 +25,7 @@ var plot_buttons: Array[Button] = []
 var stats: Label
 var message: Label
 var tick := 0.0
+var route_label: Label
 
 func _ready() -> void:
     _load_game()
@@ -61,6 +62,11 @@ func _ready() -> void:
     message.add_theme_font_size_override("font_size", 19)
     message.add_theme_color_override("font_color", Color("#234d28"))
     ui.add_child(message)
+    route_label = Label.new()
+    route_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    route_label.add_theme_font_size_override("font_size", 18)
+    route_label.add_theme_color_override("font_color", Color("#24542b"))
+    ui.add_child(route_label)
     var grid := GridContainer.new()
     grid.columns = 2
     grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -284,17 +290,32 @@ func _refresh() -> void:
     tractor_button.text = "Трактор ур.%d — улучшить за %d" % [tractor_level, 30 * (tractor_level + 1)]
     planter_button.text = "Автопосадка ур.%d — улучшить за %d" % [planter_level, 40 * (planter_level + 1)]
     var now := int(Time.get_unix_time_from_system())
+    var water_target := water_index % plots.size()
+    var tractor_target := harvest_index % plots.size()
+    var planter_target := planter_index % plots.size()
+    route_label.text = "Маршрут: полив %s  |  сбор %s  |  посев %s" % [
+        str(water_target + 1) if sprinkler_level > 0 else "выкл",
+        str(tractor_target + 1) if tractor_level > 0 else "выкл",
+        str(planter_target + 1) if planter_level > 0 else "выкл"
+    ]
     for i in range(6):
         var plot_button := plot_buttons[i]
+        var markers := ""
+        if sprinkler_level > 0 and i == water_target:
+            markers += "💧"
+        if tractor_level > 0 and i == tractor_target:
+            markers += "🚜"
+        if planter_level > 0 and i == planter_target:
+            markers += "🌾"
         if plots[i] == 0:
             _style_button(plot_button, Color("#a46b3e"), Color("#754522"))
-            plot_buttons[i].text = "🌱 Грядка %d\nПосадить" % (i + 1)
+            plot_buttons[i].text = "%s Грядка %d\nПосадить" % [markers, i + 1]
         elif now >= grown_at[i]:
             _style_button(plot_button, Color("#e9ad36"), Color("#ad6a1f"))
-            plot_buttons[i].text = "🥕 ГОТОВО!\nСобрать +%d монет" % ((3 + profit_level) * (1 + sprinkler_level))
+            plot_buttons[i].text = "%s 🥕 ГОТОВО!\nСобрать +%d монет" % [markers, (3 + profit_level) * (1 + sprinkler_level)]
         else:
             _style_button(plot_button, Color("#4f9a55"), Color("#2c6835"))
-            plot_buttons[i].text = "🌿 Растёт...\n%d сек." % maxi(0, grown_at[i] - now)
+            plot_buttons[i].text = "%s 🌿 Растёт...\n%d сек." % [markers, maxi(0, grown_at[i] - now)]
 
 func _save_game() -> void:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
