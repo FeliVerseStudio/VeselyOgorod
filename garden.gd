@@ -11,6 +11,10 @@ var profit_level := 1
 var upgrade_button: Button
 var sprinkler_button: Button
 var tractor_button: Button
+var planter_button: Button
+var planter_level := 0
+var planter_index := 0
+var planter_elapsed := 0.0
 var sprinkler_level := 0
 var tractor_level := 0
 var water_index := 0
@@ -103,6 +107,12 @@ func _ready() -> void:
     _style_button(tractor_button, Color("#df9144"), Color("#95531c"))
     tractor_button.pressed.connect(_upgrade_tractor)
     ui.add_child(tractor_button)
+    planter_button = Button.new()
+    planter_button.custom_minimum_size.y = 64
+    planter_button.add_theme_font_size_override("font_size", 20)
+    _style_button(planter_button, Color("#8d75ce"), Color("#594194"))
+    planter_button.pressed.connect(_upgrade_planter)
+    ui.add_child(planter_button)
     _refresh()
 
 func _style_button(button: Button, fill: Color, edge: Color) -> void:
@@ -130,12 +140,16 @@ func _style_button(button: Button, fill: Color, edge: Color) -> void:
 func _process(delta: float) -> void:
     water_elapsed += delta
     tractor_elapsed += delta
+    planter_elapsed += delta
     if sprinkler_level > 0 and water_elapsed >= maxf(0.7, 6.0 / float(sprinkler_level)):
         water_elapsed = 0.0
         _water_next_plot()
     if tractor_level > 0 and tractor_elapsed >= maxf(0.7, 6.0 / float(tractor_level)):
         tractor_elapsed = 0.0
         _harvest_next_plot()
+    if planter_level > 0 and planter_elapsed >= maxf(0.7, 6.0 / float(planter_level)):
+        planter_elapsed = 0.0
+        _plant_next_plot()
     tick += delta
     if tick >= 0.5:
         tick = 0.0
@@ -223,6 +237,35 @@ func _upgrade_tractor() -> void:
     _save_game()
     _refresh()
 
+func _upgrade_planter() -> void:
+    var cost := 40 * (planter_level + 1)
+    if coins < cost:
+        message.text = "Для сеялки нужно %d монет." % cost
+        return
+    coins -= cost
+    planter_level += 1
+    message.text = "Автопосадка: уровень %d." % planter_level
+    _save_game()
+    _refresh()
+
+func _plant_next_plot() -> void:
+    var i := planter_index % plots.size()
+    planter_index += 1
+    if plots[i] != 0:
+        return
+    if seeds == 0:
+        if coins < 5:
+            return
+        coins -= 5
+        seeds += 3
+    seeds -= 1
+    plots[i] = 1
+    grown_at[i] = int(Time.get_unix_time_from_system()) + 15
+    _save_game()
+
+func _current_day() -> int:
+    return int(Time.get_unix_time_from_system() / 86400.0)
+
 func _gift() -> void:
     var day := _current_day()
     if last_gift_day == day:
@@ -239,6 +282,7 @@ func _refresh() -> void:
     upgrade_button.text = "Улучшить урожай: %d монет (до +%d)" % [profit_level * 25, 4 + profit_level]
     sprinkler_button.text = "Поливалка ур.%d — улучшить за %d" % [sprinkler_level, 20 * (sprinkler_level + 1)]
     tractor_button.text = "Трактор ур.%d — улучшить за %d" % [tractor_level, 30 * (tractor_level + 1)]
+    planter_button.text = "Автопосадка ур.%d — улучшить за %d" % [planter_level, 40 * (planter_level + 1)]
     var now := int(Time.get_unix_time_from_system())
     for i in range(6):
         var plot_button := plot_buttons[i]
@@ -255,7 +299,7 @@ func _refresh() -> void:
 func _save_game() -> void:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file:
-        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level, "sprinkler_level": sprinkler_level, "tractor_level": tractor_level})
+        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level, "sprinkler_level": sprinkler_level, "tractor_level": tractor_level, "planter_level": planter_level})
 
 func _load_game() -> void:
     if not FileAccess.file_exists(SAVE_PATH):
@@ -274,3 +318,4 @@ func _load_game() -> void:
         profit_level = maxi(1, int(data.get("profit_level", 1)))
         sprinkler_level = maxi(0, int(data.get("sprinkler_level", 0)))
         tractor_level = maxi(0, int(data.get("tractor_level", 0)))
+        planter_level = maxi(0, int(data.get("planter_level", 0)))
