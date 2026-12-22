@@ -22,6 +22,8 @@ var harvest_index := 0
 var water_elapsed := 0.0
 var tractor_elapsed := 0.0
 var plot_buttons: Array[Button] = []
+var crop_icons: Array[Label] = []
+var crop_captions: Array[Label] = []
 var stats: Label
 var message: Label
 var tick := 0.0
@@ -36,7 +38,7 @@ var rain_elapsed := 0.0
 func _ready() -> void:
     _load_game()
     var bg := ColorRect.new()
-    bg.color = Color("#87c96b")
+    bg.color = Color("#5aaf74")
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(bg)
     var scroll := ScrollContainer.new()
@@ -52,7 +54,7 @@ func _ready() -> void:
     ui.add_theme_constant_override("separation", 10)
     scroll.add_child(ui)
     var title := Label.new()
-    title.text = "🌻 ВЕСЁЛЫЙ ОГОРОД 🌻"
+    title.text = "🌻 МОЯ ВЕСЁЛАЯ ФЕРМА 🌻"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 34)
     title.add_theme_color_override("font_color", Color("#fff9d8"))
@@ -83,7 +85,7 @@ func _ready() -> void:
     ui.add_child(grid)
     for i in range(6):
         var button := Button.new()
-        button.custom_minimum_size = Vector2(300, 130)
+        button.custom_minimum_size = Vector2(300, 155)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         button.size_flags_vertical = Control.SIZE_EXPAND_FILL
         button.add_theme_font_size_override("font_size", 25)
@@ -91,6 +93,24 @@ func _ready() -> void:
         button.pressed.connect(_on_plot.bind(i))
         grid.add_child(button)
         plot_buttons.append(button)
+        var crop_layout := VBoxContainer.new()
+        crop_layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        crop_layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        crop_layout.alignment = BoxContainer.ALIGNMENT_CENTER
+        button.add_child(crop_layout)
+        var icon_label := Label.new()
+        icon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        icon_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        icon_label.add_theme_font_size_override("font_size", 57)
+        crop_layout.add_child(icon_label)
+        crop_icons.append(icon_label)
+        var caption_label := Label.new()
+        caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        caption_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        caption_label.add_theme_font_size_override("font_size", 20)
+        caption_label.add_theme_color_override("font_color", Color("#fffbe7"))
+        crop_layout.add_child(caption_label)
+        crop_captions.append(caption_label)
     var buy := Button.new()
     buy.text = "Купить 3 семечка — 5 монет"
     buy.custom_minimum_size.y = 64
@@ -368,13 +388,15 @@ func _refresh() -> void:
             markers += "🌾"
         if plots[i] == 0:
             _style_button(plot_button, Color("#a46b3e"), Color("#754522"))
-            plot_buttons[i].text = "%s Грядка %d\nПосадить" % [markers, i + 1]
+            crop_icons[i].text = "%s🟫🌱" % markers
+            crop_captions[i].text = "Грядка %d · Посадить" % (i + 1)
         elif now >= grown_at[i]:
             _style_button(plot_button, Color("#e9ad36"), Color("#ad6a1f"))
             plot_buttons[i].text = "%s 🥕 ГОТОВО!\nСобрать +%d монет" % [markers, (3 + profit_level) * (1 + sprinkler_level)]
         else:
             _style_button(plot_button, Color("#4f9a55"), Color("#2c6835"))
-            plot_buttons[i].text = "%s 🌿 Растёт...\n%d сек." % [markers, maxi(0, grown_at[i] - now)]
+            crop_icons[i].text = "%s🌿🌻" % markers
+            crop_captions[i].text = "Растёт · %d сек." % maxi(0, grown_at[i] - now)
 
 func _save_game() -> void:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
