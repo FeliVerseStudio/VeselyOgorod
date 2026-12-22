@@ -31,6 +31,7 @@ var rain_button: Button
 var soil_level := 0
 var rain_until := 0
 var rain_cooldown_until := 0
+var rain_elapsed := 0.0
 
 func _ready() -> void:
     _load_game()
@@ -38,14 +39,18 @@ func _ready() -> void:
     bg.color = Color("#87c96b")
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(bg)
+    var scroll := ScrollContainer.new()
+    scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    scroll.offset_left = 24
+    scroll.offset_top = 30
+    scroll.offset_right = -24
+    scroll.offset_bottom = -30
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    add_child(scroll)
     var ui := VBoxContainer.new()
-    ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ui.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     ui.add_theme_constant_override("separation", 10)
-    ui.offset_left = 24
-    ui.offset_top = 55
-    ui.offset_right = -24
-    ui.offset_bottom = -40
-    add_child(ui)
+    scroll.add_child(ui)
     var title := Label.new()
     title.text = "🌻 ВЕСЁЛЫЙ ОГОРОД 🌻"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -162,9 +167,11 @@ func _style_button(button: Button, fill: Color, edge: Color) -> void:
 
 func _process(delta: float) -> void:
     water_elapsed += delta
+    rain_elapsed += delta
     tractor_elapsed += delta
     planter_elapsed += delta
-    if rain_until > int(Time.get_unix_time_from_system()) and water_elapsed >= 1.0:
+    if rain_until > int(Time.get_unix_time_from_system()) and rain_elapsed >= 1.0:
+        rain_elapsed = 0.0
         for i in range(plots.size()):
             if plots[i] == 1:
                 grown_at[i] = maxi(int(Time.get_unix_time_from_system()), int(grown_at[i]) - 1)
