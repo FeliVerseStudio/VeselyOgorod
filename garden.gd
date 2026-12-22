@@ -30,7 +30,7 @@ func _ready() -> void:
     add_child(bg)
     var ui := VBoxContainer.new()
     ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    ui.add_theme_constant_override("separation", 20)
+    ui.add_theme_constant_override("separation", 10)
     ui.offset_left = 24
     ui.offset_top = 55
     ui.offset_right = -24
@@ -39,7 +39,7 @@ func _ready() -> void:
     var title := Label.new()
     title.text = "🌻 ВЕСЁЛЫЙ ОГОРОД 🌻"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size", 38)
+    title.add_theme_font_size_override("font_size", 34)
     title.add_theme_color_override("font_color", Color("#fff9d8"))
     title.add_theme_color_override("font_shadow_color", Color("#386c32"))
     title.add_theme_constant_override("shadow_offset_x", 2)
@@ -54,7 +54,7 @@ func _ready() -> void:
     message.text = "Нажми на грядку, чтобы посадить семечко!"
     message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    message.add_theme_font_size_override("font_size", 22)
+    message.add_theme_font_size_override("font_size", 19)
     message.add_theme_color_override("font_color", Color("#234d28"))
     ui.add_child(message)
     var grid := GridContainer.new()
@@ -73,32 +73,32 @@ func _ready() -> void:
         plot_buttons.append(button)
     var buy := Button.new()
     buy.text = "Купить 3 семечка — 5 монет"
-    buy.custom_minimum_size.y = 85
+    buy.custom_minimum_size.y = 64
     buy.add_theme_font_size_override("font_size", 22)
     _style_button(buy, Color("#f4ba42"), Color("#ae6d1c"))
     buy.pressed.connect(_buy_seeds)
     ui.add_child(buy)
     var gift := Button.new()
     gift.text = "Ежедневный подарок: +3 монеты"
-    gift.custom_minimum_size.y = 85
+    gift.custom_minimum_size.y = 64
     gift.add_theme_font_size_override("font_size", 22)
     _style_button(gift, Color("#56b85a"), Color("#287c37"))
     gift.pressed.connect(_gift)
     ui.add_child(gift)
     upgrade_button = Button.new()
-    upgrade_button.custom_minimum_size.y = 76
+    upgrade_button.custom_minimum_size.y = 64
     upgrade_button.add_theme_font_size_override("font_size", 22)
     _style_button(upgrade_button, Color("#5489d4"), Color("#28528c"))
     upgrade_button.pressed.connect(_upgrade_profit)
     ui.add_child(upgrade_button)
     sprinkler_button = Button.new()
-    sprinkler_button.custom_minimum_size.y = 76
+    sprinkler_button.custom_minimum_size.y = 64
     sprinkler_button.add_theme_font_size_override("font_size", 20)
     _style_button(sprinkler_button, Color("#4daecf"), Color("#27738b"))
     sprinkler_button.pressed.connect(_upgrade_sprinkler)
     ui.add_child(sprinkler_button)
     tractor_button = Button.new()
-    tractor_button.custom_minimum_size.y = 76
+    tractor_button.custom_minimum_size.y = 64
     tractor_button.add_theme_font_size_override("font_size", 20)
     _style_button(tractor_button, Color("#df9144"), Color("#95531c"))
     tractor_button.pressed.connect(_upgrade_tractor)
@@ -247,7 +247,7 @@ func _refresh() -> void:
             plot_buttons[i].text = "🌱 Грядка %d\nПосадить" % (i + 1)
         elif now >= grown_at[i]:
             _style_button(plot_button, Color("#e9ad36"), Color("#ad6a1f"))
-            plot_buttons[i].text = "🥕 ГОТОВО!\nСобрать +%d монет" % (3 + profit_level)
+            plot_buttons[i].text = "🥕 ГОТОВО!\nСобрать +%d монет" % ((3 + profit_level) * (1 + sprinkler_level))
         else:
             _style_button(plot_button, Color("#4f9a55"), Color("#2c6835"))
             plot_buttons[i].text = "🌿 Растёт...\n%d сек." % maxi(0, grown_at[i] - now)
