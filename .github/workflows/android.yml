@@ -31,6 +31,11 @@ jobs:
           wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
           unzip -q Godot_v4.4.1-stable_export_templates.tpz
           mv templates/* ~/.local/share/godot/export_templates/4.4.1.stable/
+      - name: Restore persistent Android signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: veselyogorod-android-debug-signing-v1
       - name: Configure Godot Android export
         run: |
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
