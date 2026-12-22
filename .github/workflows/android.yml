@@ -31,6 +31,10 @@ jobs:
           mkdir -p build
           ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --import
           ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --export-debug Android build/VeselyOgorod.apk
+      - name: Verify generated APK
+        run: |
+          test -s build/VeselyOgorod.apk
+          ls -lh build/VeselyOgorod.apk
       - uses: actions/upload-artifact@v4
         with:
           name: VeselyOgorod-APK
