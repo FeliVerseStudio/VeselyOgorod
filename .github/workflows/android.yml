@@ -56,6 +56,21 @@ jobs:
           cat "$HOME/.config/godot/editor_settings-4.4.tres"
           "$ANDROID_SDK_ROOT/platform-tools/adb" start-server
           "$ANDROID_SDK_ROOT/platform-tools/adb" devices
+      - name: Diagnose Godot export configuration
+        run: |
+          cat > export_diagnostic.gd <<'GDSCRIPT'
+          extends SceneTree
+          func _initialize():
+              var es = EditorInterface.get_editor_settings()
+              for key in ["export/android/android_sdk_path", "export/android/java_sdk_path", "export/android/debug_keystore"]:
+                  print("ANDROID_SETTING ", key, " = ", es.get_setting(key) if es.has_setting(key) else "MISSING")
+              print("EXPORT_PLATFORM_METHODS:")
+              for m in ClassDB.class_get_method_list("EditorExportPlatform"):
+                  if "valid" in m.name or "export" in m.name or "warning" in m.name:
+                      print(m.name, " ", m.args)
+              quit()
+          GDSCRIPT
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --script res://export_diagnostic.gd
       - name: Export APK
         run: |
           mkdir -p build
