@@ -14,7 +14,7 @@ var tick := 0.0
 func _ready() -> void:
     _load_game()
     var bg := ColorRect.new()
-    bg.color = Color("#c9edb1")
+    bg.color = Color("#87c96b")
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(bg)
     var ui := VBoxContainer.new()
@@ -29,16 +29,22 @@ func _ready() -> void:
     title.text = "ВЕСЁЛЫЙ ОГОРОД"
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 38)
+    title.add_theme_color_override("font_color", Color("#fff9d8"))
+    title.add_theme_color_override("font_shadow_color", Color("#386c32"))
+    title.add_theme_constant_override("shadow_offset_x", 2)
+    title.add_theme_constant_override("shadow_offset_y", 3)
     ui.add_child(title)
     stats = Label.new()
     stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     stats.add_theme_font_size_override("font_size", 28)
+    stats.add_theme_color_override("font_color", Color("#fff9d8"))
     ui.add_child(stats)
     message = Label.new()
     message.text = "Нажми на грядку, чтобы посадить семечко!"
     message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     message.add_theme_font_size_override("font_size", 22)
+    message.add_theme_color_override("font_color", Color("#234d28"))
     ui.add_child(message)
     var grid := GridContainer.new()
     grid.columns = 2
@@ -50,6 +56,7 @@ func _ready() -> void:
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         button.size_flags_vertical = Control.SIZE_EXPAND_FILL
         button.add_theme_font_size_override("font_size", 25)
+        _style_button(button, Color("#a46b3e"), Color("#754522"))
         button.pressed.connect(_on_plot.bind(i))
         grid.add_child(button)
         plot_buttons.append(button)
@@ -57,15 +64,39 @@ func _ready() -> void:
     buy.text = "Купить 3 семечка — 5 монет"
     buy.custom_minimum_size.y = 85
     buy.add_theme_font_size_override("font_size", 22)
+    _style_button(buy, Color("#f4ba42"), Color("#ae6d1c"))
     buy.pressed.connect(_buy_seeds)
     ui.add_child(buy)
     var gift := Button.new()
     gift.text = "Ежедневный подарок: +3 монеты"
     gift.custom_minimum_size.y = 85
     gift.add_theme_font_size_override("font_size", 22)
+    _style_button(gift, Color("#56b85a"), Color("#287c37"))
     gift.pressed.connect(_gift)
     ui.add_child(gift)
     _refresh()
+
+func _style_button(button: Button, fill: Color, edge: Color) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = fill
+    normal.border_color = edge
+    normal.set_border_width_all(5)
+    normal.set_corner_radius_all(22)
+    normal.shadow_color = Color(0.12, 0.20, 0.10, 0.35)
+    normal.shadow_size = 7
+    normal.content_margin_left = 8
+    normal.content_margin_right = 8
+    button.add_theme_stylebox_override("normal", normal)
+    var hover := normal.duplicate()
+    hover.bg_color = fill.lightened(0.12)
+    button.add_theme_stylebox_override("hover", hover)
+    var pressed := normal.duplicate()
+    pressed.bg_color = fill.darkened(0.15)
+    pressed.shadow_size = 2
+    button.add_theme_stylebox_override("pressed", pressed)
+    button.add_theme_color_override("font_color", Color("#fff9e9"))
+    button.add_theme_color_override("font_hover_color", Color.WHITE)
+    button.add_theme_color_override("font_pressed_color", Color.WHITE)
 
 func _process(delta: float) -> void:
     tick += delta
@@ -119,11 +150,11 @@ func _refresh() -> void:
     var now := int(Time.get_unix_time_from_system())
     for i in range(6):
         if plots[i] == 0:
-            plot_buttons[i].text = "Грядка %d\nПосадить" % (i + 1)
+            plot_buttons[i].text = "🌱 Грядка %d\nПосадить" % (i + 1)
         elif now >= grown_at[i]:
-            plot_buttons[i].text = "ГОТОВО!\nСобрать +4 монеты"
+            plot_buttons[i].text = "🥕 ГОТОВО!\nСобрать +4 монеты"
         else:
-            plot_buttons[i].text = "Растёт...\n%d сек." % maxi(0, grown_at[i] - now)
+            plot_buttons[i].text = "🌿 Растёт...\n%d сек." % maxi(0, grown_at[i] - now)
 
 func _save_game() -> void:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
