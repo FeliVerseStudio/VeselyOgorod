@@ -9,6 +9,11 @@ var last_gift_day := -1
 var harvest_count := 0
 var profit_level := 1
 var upgrade_button: Button
+var quest_button: Button
+var quest_claim_day := -1
+var quest_progress := 0
+const QUEST_TARGET := 5
+const QUEST_REWARD := 12
 var plot_buttons: Array[Button] = []
 var stats: Label
 var message: Label
@@ -83,6 +88,12 @@ func _ready() -> void:
     _style_button(upgrade_button, Color("#5489d4"), Color("#28528c"))
     upgrade_button.pressed.connect(_upgrade_profit)
     ui.add_child(upgrade_button)
+    quest_button = Button.new()
+    quest_button.custom_minimum_size.y = 76
+    quest_button.add_theme_font_size_override("font_size", 20)
+    _style_button(quest_button, Color("#b978c9"), Color("#78408b"))
+    quest_button.pressed.connect(_claim_quest)
+    ui.add_child(quest_button)
     _refresh()
 
 func _style_button(button: Button, fill: Color, edge: Color) -> void:
@@ -129,6 +140,8 @@ func _on_plot(i: int) -> void:
         var reward := 3 + profit_level
         coins += reward
         harvest_count += 1
+        if quest_claim_day != _current_day():
+            quest_progress = mini(QUEST_TARGET, quest_progress + 1)
         message.text = "Урожай собран! +%d монет" % reward
     else:
         message.text = "Растение ещё растёт."
@@ -156,8 +169,24 @@ func _upgrade_profit() -> void:
     _save_game()
     _refresh()
 
+func _current_day() -> int:
+    return int(Time.get_unix_time_from_system() / 86400.0)
+
+func _claim_quest() -> void:
+    if quest_claim_day == _current_day():
+        message.text = "Задание на сегодня уже выполнено."
+    elif quest_progress < QUEST_TARGET:
+        message.text = "Собери ещё %d урожаев." % (QUEST_TARGET - quest_progress)
+    else:
+        quest_claim_day = _current_day()
+        quest_progress = 0
+        coins += QUEST_REWARD
+        message.text = "Задание выполнено! +%d монет." % QUEST_REWARD
+        _save_game()
+    _refresh()
+
 func _gift() -> void:
-    var day := int(Time.get_unix_time_from_system() / 86400.0)
+    var day := _current_day()
     if last_gift_day == day:
         message.text = "Сегодня подарок уже получен."
         return
@@ -170,6 +199,12 @@ func _gift() -> void:
 func _refresh() -> void:
     stats.text = "%d монет  |  %d семян  |  Урожай: %d" % [coins, seeds, harvest_count]
     upgrade_button.text = "Улучшить урожай: %d монет (до +%d)" % [profit_level * 25, 4 + profit_level]
+    if quest_claim_day == _current_day():
+        quest_button.text = "Задание дня выполнено!"
+    elif quest_progress >= QUEST_TARGET:
+        quest_button.text = "Получить награду: +%d монет" % QUEST_REWARD
+    else:
+        quest_button.text = "Задание: собери урожай %d/%d" % [quest_progress, QUEST_TARGET]
     var now := int(Time.get_unix_time_from_system())
     for i in range(6):
         var plot_button := plot_buttons[i]
@@ -186,7 +221,7 @@ func _refresh() -> void:
 func _save_game() -> void:
     var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
     if file:
-        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level})
+        file.store_var({"coins": coins, "seeds": seeds, "plots": plots, "grown_at": grown_at, "last_gift_day": last_gift_day, "harvest_count": harvest_count, "profit_level": profit_level, "quest_claim_day": quest_claim_day, "quest_progress": quest_progress})
 
 func _load_game() -> void:
     if not FileAccess.file_exists(SAVE_PATH):
@@ -203,3 +238,5 @@ func _load_game() -> void:
         last_gift_day = int(data.get("last_gift_day", -1))
         harvest_count = maxi(0, int(data.get("harvest_count", 0)))
         profit_level = maxi(1, int(data.get("profit_level", 1)))
+        quest_claim_day = int(data.get("quest_claim_day", -1))
+        quest_progress = clampi(int(data.get("quest_progress", 0)), 0, QUEST_TARGET)
