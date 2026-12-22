@@ -75,7 +75,9 @@ jobs:
           for p in "$ANDROID_SDK_ROOT/platform-tools/adb" "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt2" "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" "$ANDROID_SDK_ROOT/build-tools/35.0.0/zipalign" "$ANDROID_SDK_ROOT/platforms/android-35/android.jar" "$HOME/.android/debug.keystore"; do test -f "$p" && echo "FOUND $p" || echo "MISSING $p"; done
           echo "Godot Android export validation source:"
           curl -fsSL https://raw.githubusercontent.com/godotengine/godot/4.4.1-stable/platform/android/export/export_plugin.cpp -o /tmp/godot_android_export.cpp
-          grep -n -A 110 "bool EditorExportPlatformAndroid::can_export" /tmp/godot_android_export.cpp | head -115 || true
+          grep -n -E "can_export\(|has_valid_export_configuration|has_valid_project_configuration|android_sdk_path|build-tools" /tmp/godot_android_export.cpp | tail -65 || true
+          echo "SDK versions:"
+          ls "$ANDROID_SDK_ROOT/build-tools" "$ANDROID_SDK_ROOT/platforms"
       - name: Export APK
         run: |
           mkdir -p build
